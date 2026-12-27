@@ -56,7 +56,7 @@ main{width:100%;height:100vh;height:100dvh;display:block;margin:0}
 <div class="cards">
 <section><h2>Track</h2><div id="places"></div></section>
 <section><h2>Vehicle</h2><div id="rides"></div></section>
-<section><h2>Gearbox and camera</h2><div><button data-a="KeyQ">Gear −</button><button data-a="KeyE">Gear +</button><button data-a="KeyT">Auto / Manual</button><button data-a="KeyC">Camera</button></div></section>
+<section><h2>Gearbox and camera</h2><div><button data-a="KeyG">Gear −</button><button data-a="KeyT">Gear +</button><button data-a="KeyX">Auto / Manual</button><button data-a="KeyC">Camera</button></div></section>
 </div>
 </div>
 </div>
@@ -76,9 +76,9 @@ let ride=RIDES['Sports car'],cam=0,gear=1,auto=true,rpm=1000,temp=80;
 for(const name in RIDES){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{b.blur();ride=RIDES[name];reset();state='menu'};rides.append(b)}
 function act(k){
  if(k=='KeyC')say(CAMS[cam=(cam+1)%CAMS.length][0]+' camera');
- if(k=='KeyT'){auto=!auto;say(auto?'Automatic':'Manual: use E and Q')}
- if(!auto&&k=='KeyE'&&gear<6){gear++;say('Gear '+gear)}
- if(!auto&&k=='KeyQ'&&gear>1){gear--;say('Gear '+gear)}
+ if(k=='KeyX'){auto=!auto;say(auto?'Automatic':'Manual: T up, G down')}
+ if(!auto&&k=='KeyT'&&gear<6){gear++;say('Gear '+gear)}
+ if(!auto&&k=='KeyG'&&gear>1){gear--;say('Gear '+gear)}
 }
 for(const b of document.querySelectorAll('[data-a]'))b.onclick=()=>{b.blur();act(b.dataset.a)};
 const lanes=[-.66,0,.66];
@@ -323,7 +323,7 @@ function hud(inside,lean){
   rr('#050815b0',0,0,960,540,0);card(180,70,600,400,24);
   txt(state=='menu'?'NEON RACER':fuel<=0?'OUT OF FUEL':'VEHICLE WRECKED',480,135,48,'center','#5ef2ff');
   txt(state=='menu'?'Dodge traffic. Grab fuel. Overtake.':'You drove '+(pos/4e4).toFixed(2)+' km and overtook '+passed,480,170,18,'center');
-  [['Arrows / WASD','Drive'],['Space','Nitro'],['E / Q','Gear up / down'],['T','Auto or manual'],['C','Change camera'],['M','Mute'],['Esc','Leave full screen']].forEach(([k,d],i)=>{const y=206+i*25;rr('#ffffff14',320,y-15,140,21,5);txt(k,390,y,14,'center');txt(d,480,y,14,'left','#9aa6d8')});
+  [['Arrows / WASD','Drive'],['Space','Nitro'],['T / G','Gear up / down'],['X','Auto or manual'],['C','Change camera'],['M','Mute'],['Esc','Leave full screen']].forEach(([k,d],i)=>{const y=206+i*25;rr('#ffffff14',320,y-15,140,21,5);txt(k,390,y,14,'center');txt(d,480,y,14,'left','#9aa6d8')});
   rr('#5ef2ff',370,395,220,46,23);txt(state=='menu'?'Tap to start':'Race again',480,424,18,'center','#07101f');
  }
 }
