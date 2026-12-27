@@ -32,15 +32,27 @@ kbd{border:1px solid #ffffff33;border-radius:5px;padding:1px 6px;color:#fff}
 #panel[hidden]{display:none}#panel .cards{grid-template-columns:1fr}
 .screen:fullscreen{display:grid;place-content:center;background:#000}.screen:fullscreen canvas{width:min(100vw,177.7vh);border-radius:0}
 @media(max-width:600px){#panel{position:fixed;top:8px;bottom:8px;max-height:none;z-index:5;padding-top:48px}.screen.open #gearBtn{position:fixed;top:16px;right:16px;z-index:6}}
+html,body{height:100%;overflow:hidden}body{padding:0;min-height:0;background:#000}
+main{width:100%;height:100vh;height:100dvh;display:block;margin:0}
+.screen{width:100%;height:100%;display:grid;place-items:center;background:#000}
+.screen canvas{width:min(100vw,177.78vh);width:min(100vw,177.78dvh);border-radius:0;box-shadow:none}
+#panel p{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.drive{display:none;position:absolute;left:10px;right:10px;bottom:30%;pointer-events:none}
+.drive div{flex:none}.drive button{pointer-events:auto;background-color:#0a0f22aa}
+@media(pointer:coarse){.drive{display:flex;justify-content:space-between;align-items:flex-end}.drive div:last-child{flex-direction:column}.drive button{min-width:56px;min-height:48px;flex:none}}
 </style>
 </head>
 <body>
 <main>
-<header><h1>NEON <b>RACER</b></h1><span><a href="https://github.com/Namrith-PRO">← Profile</a> &nbsp;<button id="fs">⛶ Full screen</button></span></header>
 <div class="screen" id="screen">
 <canvas id="c" width="960" height="540"></canvas>
 <button id="gearBtn" aria-expanded="false">⚙ Settings</button>
+<div class="drive">
+<div><button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button></div>
+<div><button data-k="Space">Nitro</button><button data-k="ArrowDown">Brake</button><button data-k="ArrowUp">Gas</button></div>
+</div>
 <div id="panel" hidden>
+<p><a href="https://github.com/Namrith-PRO">← Profile</a> <button id="fs">⛶ Full screen</button></p>
 <div class="cards">
 <section><h2>Track</h2><div id="places"></div></section>
 <section><h2>Vehicle</h2><div id="rides"></div></section>
@@ -48,11 +60,6 @@ kbd{border:1px solid #ffffff33;border-radius:5px;padding:1px 6px;color:#fff}
 </div>
 </div>
 </div>
-<div class="drive">
-<div><button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button></div>
-<div><button data-k="Space">Nitro</button><button data-k="ArrowDown">Brake</button><button data-k="ArrowUp">Gas</button></div>
-</div>
-<footer><kbd>Arrows</kbd> / <kbd>WASD</kbd> drive · <kbd>Space</kbd> nitro · <kbd>E</kbd> <kbd>Q</kbd> shift · <kbd>T</kbd> auto/manual · <kbd>C</kbd> camera · <kbd>M</kbd> mute</footer>
 </main>
 <script>
 const g=c.getContext('2d'),W=960,H=540,SEG=200,RW=1200,D=.84,R=Math.random;
@@ -91,7 +98,7 @@ const screen_=document.getElementById('screen')||{classList:{toggle(){}}};let pa
 function settings(open){paused=open;const p=document.getElementById('panel'),b=document.getElementById('gearBtn');if(!p)return;p.hidden=!open;b.textContent=open?'✕ Close':'⚙ Settings';b.setAttribute('aria-expanded',open);screen_.classList.toggle('open',open);for(const k in K)K[k]=false}
 {const b=document.getElementById('gearBtn');if(b)b.onclick=()=>{b.blur();settings(!paused)}}
 addEventListener('keydown',e=>{if(e.code=='Escape')settings(false)});
-fs.onclick=()=>{fs.blur();screen_.requestFullscreen&&screen_.requestFullscreen()};
+fs.onclick=()=>{fs.blur();document.fullscreenElement?document.exitFullscreen():goFull()};
 function say(m){msg=m;mt=1.2}
 function debris(x,n){for(let i=0;i<n;i++)bits.push({x,y:450,vx:(R()-.5)*700,vy:-R()*600,l:1,col:['#ff8800','#ffd166','#ddd','#553'][i%4]})}
 function crash(dam,x){dmg+=dam;shake=.8;flash=.6;debris(x,60);bang()}
@@ -102,8 +109,9 @@ reset();
 
 function begin(){
  if(!ac)try{ac=new AudioContext();osc=ac.createOscillator();vol=ac.createGain();const f=ac.createBiquadFilter();osc.type='sawtooth';f.frequency.value=500;vol.gain.value=0;osc.connect(f).connect(vol).connect(ac.destination);osc.start()}catch(e){}
- if(state!='drive'){reset();state='drive'}
+ if(state!='drive'){goFull();reset();state='drive'}
 }
+function goFull(){const e=document.documentElement;if(e&&!document.fullscreenElement&&e.requestFullscreen)e.requestFullscreen().catch(()=>{})}
 function press(k,on){K[k]=on;if(on&&state!='drive')begin()}
 const map={KeyW:'ArrowUp',KeyA:'ArrowLeft',KeyS:'ArrowDown',KeyD:'ArrowRight'};
 onkeydown=e=>{if(e.code=='KeyM'){mute=!mute;return}if(!e.repeat)act(e.code);const k=map[e.code]||e.code;if(k=='Space'||k.startsWith('Arrow')){e.preventDefault();if(!e.repeat)press(k,true)}};
@@ -312,11 +320,11 @@ function hud(inside,lean){
  bar('Nitro',nitro/100,x,y+36,'#4cc9f0');bar('Damage',dmg/100,x,y+54,'#ff8800');
  if(temp>110)txt('OVERHEATING',480,320,16,'center','#ff4d4d');else if(!auto&&rpm>7000&&gear<6)txt('SHIFT UP',480,320,16,'center','#ffe066');
  if(state!='drive'){
-  rr('#05081599',0,0,960,540,0);card(230,130,500,240,24);
-  txt(state=='menu'?'NEON RACER':fuel<=0?'OUT OF FUEL':'VEHICLE WRECKED',480,195,40,'center','#5ef2ff');
-  txt(state=='menu'?'Dodge traffic. Grab fuel. Overtake.':'You drove '+(pos/4e4).toFixed(2)+' km and overtook '+passed,480,235,17,'center');
-  txt(state=='menu'?'Choose your track and vehicle below':'Change track or vehicle below',480,262,13,'center','#9aa6d8');
-  rr('#5ef2ff',370,292,220,46,23);txt(state=='menu'?'Tap to start':'Race again',480,321,17,'center','#07101f');
+  rr('#050815b0',0,0,960,540,0);card(180,70,600,400,24);
+  txt(state=='menu'?'NEON RACER':fuel<=0?'OUT OF FUEL':'VEHICLE WRECKED',480,135,48,'center','#5ef2ff');
+  txt(state=='menu'?'Dodge traffic. Grab fuel. Overtake.':'You drove '+(pos/4e4).toFixed(2)+' km and overtook '+passed,480,170,18,'center');
+  [['Arrows / WASD','Drive'],['Space','Nitro'],['E / Q','Gear up / down'],['T','Auto or manual'],['C','Change camera'],['M','Mute'],['Esc','Leave full screen']].forEach(([k,d],i)=>{const y=206+i*25;rr('#ffffff14',320,y-15,140,21,5);txt(k,390,y,14,'center');txt(d,480,y,14,'left','#9aa6d8')});
+  rr('#5ef2ff',370,395,220,46,23);txt(state=='menu'?'Tap to start':'Race again',480,424,18,'center','#07101f');
  }
 }
 
