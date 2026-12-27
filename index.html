@@ -76,9 +76,9 @@ let ride=RIDES['Sports car'],cam=0,gear=1,auto=true,rpm=1000,temp=80;
 for(const name in RIDES){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{b.blur();ride=RIDES[name];reset();state='menu'};rides.append(b)}
 function act(k){
  if(k=='KeyC')say(CAMS[cam=(cam+1)%CAMS.length][0]+' camera');
- if(k=='KeyX'){auto=!auto;say(auto?'Automatic':'Manual: T up, G down')}
+ if(k=='KeyX'){auto=!auto;if(auto&&!gear)gear=1;say(auto?'Automatic':'Manual: T up, G down')}
  if(!auto&&k=='KeyT'&&gear<6){gear++;say('Gear '+gear)}
- if(!auto&&k=='KeyG'&&gear>1){gear--;say('Gear '+gear)}
+ if(!auto&&k=='KeyG'&&gear>0){gear--;say(gear?'Gear '+gear:'Neutral')}
 }
 for(const b of document.querySelectorAll('[data-a]'))b.onclick=()=>{b.blur();act(b.dataset.a)};
 const lanes=[-.66,0,.66];
@@ -105,7 +105,7 @@ function debris(x,n){for(let i=0;i<n;i++)bits.push({x,y:450,vx:(R()-.5)*700,vy:-
 function crash(dam,x){dmg+=dam;shake=.8;flash=.6;debris(x,60);bang()}
 let odo=0;try{odo=+localStorage.getItem('racerOdo')||0}catch(e){}
 function save(){try{localStorage.setItem('racerOdo',odo)}catch(e){}}
-function reset(){gear=1;rpm=1000;temp=80;bits=[];mt=flash=0;pos=px=v=passed=hit=0;dmg=0;fuel=nitro=100;cars=[...Array(16)].map((_,i)=>{const o=car(i<5?-1500-i*2200:4000+(i-5)*2600);o.l=lanes[i%3];o.done=i<5;return o});cans=[{z:14000,l:0}]}
+function reset(){gear=auto?1:0;rpm=1000;temp=80;bits=[];mt=flash=0;pos=px=v=passed=hit=0;dmg=0;fuel=nitro=100;cars=[...Array(16)].map((_,i)=>{const o=car(i<5?-1500-i*2200:4000+(i-5)*2600);o.l=lanes[i%3];o.done=i<5;return o});cans=[{z:14000,l:0}]}
 reset();
 
 function begin(){
@@ -124,15 +124,15 @@ c.onpointerdown=()=>{if(state!='drive')begin()};
 
 function update(dt){
  t+=dt;
- const [,vmax,pull,steer]=ride,boost=K.Space&&nitro>0&&v>20,ratio=[.18,.32,.47,.63,.81,1];
- let gm=vmax*ratio[gear-1]*(boost?1.15:1);
- rpm=Math.min(8000,1000+v/gm*6500);odo+=v*dt/3600;if((t%3)<dt)save();
+ const [,vmax,pull,steer]=ride,boost=K.Space&&nitro>0&&v>20&&gear>0,ratio=[.18,.32,.47,.63,.81,1];
+ let gm=gear?vmax*ratio[gear-1]*(boost?1.15:1):0;
+ rpm=gear?Math.min(8000,1000+v/gm*6500):rpm+((K.ArrowUp?7500:1000)-rpm)*Math.min(1,dt*5);odo+=v*dt/3600;if((t%3)<dt)save();
  if(auto){if(rpm>6900&&gear<6)gear++;else if(rpm<3200&&gear>1)gear--}
  nitro=Math.max(0,Math.min(100,nitro+(boost?-30:5)*dt));
  if(K.ArrowDown)v-=150*dt;
  else if((K.ArrowUp||boost)&&v<gm)v+=pull*(rpm<2000?.4:rpm<6500?1:.75)*60/(gear*.5+.5)*(boost?1.6:1)*(temp>110?.5:1)*dt;
- else v-=(v>gm?60:14)*dt;
- if(gear<=4&&rpm>5500)temp=Math.min(130,temp+1.5*Math.min(1,(rpm-5500)/2000)*dt);
+ else v-=(gear&&v>gm?60:14)*dt;
+ if(gear&&gear<=4&&rpm>5500)temp=Math.min(130,temp+1.5*Math.min(1,(rpm-5500)/2000)*dt);
  else temp=Math.max(80,temp-4*dt);
  if(temp>110)dmg+=2*dt;
  if(Math.abs(px)>1.05&&v>60){v-=90*dt;shake=.1}
@@ -321,7 +321,7 @@ function cabin(lean){
 }
 function hud(inside,lean){
  const od='ODO '+odo.toFixed(1).padStart(8,'0')+' km',four=String(Math.round(rpm)).padStart(4,'0');
- const gr=v<1&&!K.ArrowUp?'N':gear,ty=inside?405:480;
+ const gr=!gear||(auto&&v<1&&!K.ArrowUp)?'N':gear,ty=inside?405:480;
  if(inside)cabin(lean);
  card(12,12,330,54);[['Distance',(pos/4e4).toFixed(2)+' km'],['Overtakes',passed],['Best',best.toFixed(2)+' km']].forEach(([a,b],i)=>{const x=67+i*110;txt(a,x,32,11,'center','#9aa6d8');txt(b,x,54,18,'center')});
  card(12,72,112,28);txt(CAMS[cam][0],68,91,12,'center','#5ef2ff');
@@ -336,7 +336,7 @@ function hud(inside,lean){
  card(x-10,y-13,160,93);
  bar('Fuel',fuel/100,x,y,fuel<25?'#ff4d4d':'#2dd36f');bar('Temp',(temp-50)/90,x,y+18,temp>110?'#ff4d4d':'#ffb703');
  bar('Nitro',nitro/100,x,y+36,'#4cc9f0');bar('Damage',dmg/100,x,y+54,'#ff8800');
- if(temp>110)txt('OVERHEATING',480,320,16,'center','#ff4d4d');else if(!auto&&rpm>7000&&gear<6)txt('SHIFT UP',480,320,16,'center','#ffe066');
+ if(temp>110)txt('OVERHEATING',480,320,16,'center','#ff4d4d');else if(!auto&&gear&&rpm>7000&&gear<6)txt('SHIFT UP',480,320,16,'center','#ffe066');
  if(state!='drive'){
   rr('#050815b0',0,0,960,540,0);card(180,70,600,400,24);
   txt(state=='menu'?'NEON RACER':fuel<=0?'OUT OF FUEL':'VEHICLE WRECKED',480,135,48,'center','#5ef2ff');
