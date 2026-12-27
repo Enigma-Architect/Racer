@@ -130,8 +130,8 @@ function update(dt){
  t+=dt;
  const [,vmax,pull,steer]=ride,boost=engine&&K.Space&&nitro>0&&v>20&&gear>0,ratio=[.18,.32,.47,.63,.81,1];
  let gm=gear?vmax*ratio[gear-1]*(boost?1.15:1):0;
- rpm=!engine?0:gear?Math.min(12000,1000+v/gm*10000):rpm+((K.ArrowUp?11000:1000)-rpm)*Math.min(1,dt*5);odo+=v*dt/3600;if((t%3)<dt)save();
- if(auto){if(rpm>10300&&gear<6)gear++;else if(rpm<4500&&gear>1)gear--}
+ rpm=!engine?0:gear?Math.min(11900,1000+v/gm*10800):rpm+((K.ArrowUp?11800:1000)-rpm)*Math.min(1,dt*5);odo+=v*dt/3600;if((t%3)<dt)save();
+ if(auto){if(rpm>11500&&gear<6)gear++;else if(rpm<4500&&gear>1)gear--}
  nitro=Math.max(0,Math.min(100,nitro+(boost?-30:5)*dt));
  if(K.ArrowDown)v-=150*dt;
  else if(engine&&(K.ArrowUp||boost)&&v<gm)v+=pull*(rpm<2500?.4:rpm<10000?1:.75)*60/(gear*.5+.5)*(boost?1.6:1)*(temp>110?.5:1)*dt;
@@ -344,7 +344,7 @@ function hud(inside,lean){
  bar('Nitro',nitro/100,x,y+36,'#4cc9f0');bar('Damage',dmg/100,x,y+54,'#ff8800');
  {const [x,y]=startAt();disc(engine?'#8c1c2b':'#139a52',x,y,36,engine?0:18);g.strokeStyle='#e8ecff';g.lineWidth=3;g.stroke();txt('ENGINE',x,y-4,11,'center');txt(engine?'STOP':'START',x,y+13,15,'center')}
  if(!engine&&state=='drive')txt('Press START (or I) to start the engine',480,345,18,'center','#ffe066');
- if(temp>110)txt('OVERHEATING',480,320,16,'center','#ff4d4d');else if(!auto&&gear&&rpm>10500&&gear<6)txt('SHIFT UP',480,320,16,'center','#ffe066');
+ if(temp>110)txt('OVERHEATING',480,320,16,'center','#ff4d4d');else if(!auto&&gear&&rpm>11500&&gear<6)txt('SHIFT UP',480,320,16,'center','#ffe066');
  if(state!='drive'){
   rr('#050815b0',0,0,960,540,0);card(180,70,600,400,24);
   txt(state=='menu'?'NEON RACER':fuel<=0?'OUT OF FUEL':'VEHICLE WRECKED',480,135,48,'center','#5ef2ff');
