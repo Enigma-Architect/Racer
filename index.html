@@ -83,7 +83,8 @@ function act(k){
 for(const b of document.querySelectorAll('[data-a]'))b.onclick=()=>{b.blur();act(b.dataset.a)};
 const lanes=[-.66,0,.66];
 const paint=['#e63946','#f1faee','#457b9d','#ffb703','#8338ec'];
-function car(z){const type=['car','car','car','auto','truck','bus'][R()*6|0];return{z,l:lanes[R()*3|0],type,v:type=='car'?3200+R()*1600:2000+R()*900,col:type=='auto'?'#ffca28':paint[R()*5|0]}}
+function car(z){const o=make(z);o.c=o.v;return o}
+function make(z){const type=['car','car','car','auto','truck','bus'][R()*6|0];return{z,l:lanes[R()*3|0],type,v:type=='car'?3200+R()*1600:2000+R()*900,col:type=='auto'?'#ffca28':paint[R()*5|0]}}
 // sky: day top, day horizon; ground pair; scenery
 const PLACES={
 'Kerala Coast':{sky:[[55,150,230],[255,205,160]],gr:[[50,150,75],[42,135,66]],tree:'palm',far:'sea',h:1,cv:1,bit:'#2f7d32',house:9,tall:900},
@@ -104,7 +105,7 @@ function debris(x,n){for(let i=0;i<n;i++)bits.push({x,y:450,vx:(R()-.5)*700,vy:-
 function crash(dam,x){dmg+=dam;shake=.8;flash=.6;debris(x,60);bang()}
 let odo=0;try{odo=+localStorage.getItem('racerOdo')||0}catch(e){}
 function save(){try{localStorage.setItem('racerOdo',odo)}catch(e){}}
-function reset(){gear=1;rpm=1000;temp=80;bits=[];mt=flash=0;pos=px=v=passed=hit=0;dmg=0;fuel=nitro=100;cars=[...Array(12)].map((_,i)=>car(5000+i*2600));cans=[{z:14000,l:0}]}
+function reset(){gear=1;rpm=1000;temp=80;bits=[];mt=flash=0;pos=px=v=passed=hit=0;dmg=0;fuel=nitro=100;cars=[...Array(16)].map((_,i)=>{const o=car(i<5?-1500-i*2200:4000+(i-5)*2600);o.l=lanes[i%3];o.done=i<5;return o});cans=[{z:14000,l:0}]}
 reset();
 
 function begin(){
@@ -131,7 +132,8 @@ function update(dt){
  if(K.ArrowDown)v-=150*dt;
  else if((K.ArrowUp||boost)&&v<gm)v+=pull*(rpm<2000?.4:rpm<6500?1:.75)*60/(gear*.5+.5)*(boost?1.6:1)*(temp>110?.5:1)*dt;
  else v-=(v>gm?60:14)*dt;
- temp+=(80+(rpm>6800?45:0)+(boost?30:0)-temp)*.1*dt;
+ if(gear<=4&&rpm>5500)temp=Math.min(130,temp+1.5*Math.min(1,(rpm-5500)/2000)*dt);
+ else temp=Math.max(80,temp-4*dt);
  if(temp>110)dmg+=2*dt;
  if(Math.abs(px)>1.05&&v>60){v-=90*dt;shake=.1}
  v=Math.max(0,v);
@@ -141,15 +143,28 @@ function update(dt){
  px+=((K.ArrowRight?1:0)-(K.ArrowLeft?1:0))*ride[3]*grip*dt-curve(pos/SEG|0)*(v/200)**2*.2*dt;
  px=Math.max(-1.7,Math.min(1.7,px));
  fuel-=(.6+v/130+(boost?1.5:0))*dt;hit-=dt;
+ // front to back, so each driver reacts to an already-moved leader (also fixes draw order)
+ cars.sort((a,b)=>b.z-a.z);
+ const me=pos+900,near=(a,b)=>Math.abs(a-b)<.4;
+ // is this stretch of a lane empty, counting vehicles still moving into it?
+ const free=(l,z,self)=>!(near(px,l)&&me>z-1600&&me<z+2200)&&!cars.some(q=>q!==self&&(near(q.l,l)||q.tl===l)&&q.z>z-1600&&q.z<z+2200);
  cars.forEach((o,i)=>{
+  let gap=1e9,lead=o.c,d=o.z-pos;
+  for(const q of cars)if(q!==o&&near(q.l,o.l)&&q.z>=o.z&&q.z-o.z<gap){gap=q.z-o.z;lead=q.v}
+  if(near(px,o.l)&&me>o.z&&me-o.z<gap){gap=me-o.z;lead=speed}
+  if(gap<3500&&lead<o.c&&o.tl===undefined){const l=lanes.find(l=>Math.abs(l-o.l)>.3&&Math.abs(l-o.l)<.7&&free(l,o.z,o));if(l!==undefined)o.tl=l}
+  const want=gap<2600?Math.min(o.c,Math.max(0,lead+(gap-1200)*1.5)):o.c;
+  o.v+=Math.max(-9000*dt,Math.min(1800*dt,want-o.v));
   o.z+=o.v*dt;
-  const d=o.z-pos;
-  if(o.tl===undefined&&d>4000&&R()<dt*.08)o.tl=lanes[R()*3|0];
-  if(o.tl!==undefined){const m=o.tl-o.l;o.l+=Math.sign(m)*Math.min(Math.abs(m),.35*dt);if(o.l==o.tl)delete o.tl}
-  if(hit<=0&&d>650&&d<1050&&Math.abs(o.l-px)<.38){hit=1.2;o.done=1;crash(34,480);v*=.35;px+=px>o.l?.3:-.3;say('CRASH!')}
-  if(!o.done&&d<750){o.done=1;passed++;const near=Math.abs(o.l-px)<.62;if(near)nitro=Math.min(100,nitro+25);say(near?'NEAR MISS  +NITRO':'OVERTAKE  '+passed);whoosh()}
-  if(d<-8000)cars[i]=car(pos+26000+R()*8000);
-  if(d>40000)o.z=pos+30000;
+  if(gap<1e9)o.z=Math.min(o.z,Math.max(o.z-o.v*dt,o.z+gap-o.v*dt-900));
+  if(o.tl!==undefined){const m=o.tl-o.l;o.l+=Math.sign(m)*Math.min(Math.abs(m),.6*dt);if(o.l==o.tl)delete o.tl}
+  d=o.z-pos;
+  if(hit<=0&&d>650&&d<1050&&Math.abs(o.l-px)<.38&&speed>o.v){hit=1.2;o.done=1;crash(34,480);v*=.35;px+=px>o.l?.3:-.3;say('CRASH!')}
+  if(d>1500)o.done=0;
+  if(!o.done&&d<750){o.done=1;if(speed>o.v){passed++;const close=Math.abs(o.l-px)<.62;if(close)nitro=Math.min(100,nitro+25);say(close?'NEAR MISS  +NITRO':'OVERTAKE  '+passed);whoosh()}}
+  // recycle out of sight: far behind goes ahead, far ahead comes back from behind
+  const ahead=d<-9000,back=d>40000;
+  if(ahead||back){const z=ahead?pos+40000+R()*5000:pos-4000-R()*5000,l=lanes[R()*3|0];if(free(l,z,o)){const n=car(z);n.l=l;n.done=back;cars[i]=n}}
  });
  for(const o of cans){const d=o.z-pos;if(d>500&&d<1100&&Math.abs(o.l-px)<.35){fuel=Math.min(100,fuel+35);o.z=0}if(o.z<pos){o.z=pos+30000+R()*10000;o.l=lanes[R()*3|0]}}
  if(dmg>=100||fuel<=0){save();state='over';fuel=Math.max(0,fuel);best=Math.max(best,pos/4e4);try{localStorage.setItem('racerBest',best)}catch(e){}}
@@ -249,7 +264,7 @@ function draw(){
   x+=dx;dx+=curve(base+dir*i);
  }
  for(let i=196;i>=0;i--){
-  const a=P[i],b=P[i+1],id=base+dir*i,sid=dir>0?id:id-1,alt=(id/3|0)%2;
+  const a=P[i],b=P[i+1],id=base+dir*i,sid=dir>0?id:id-1,alt=Math.abs(id/3|0)%2;
   if(a.y>b.y){
    g.fillStyle=mix(L.gr[alt],[14,30,48],n*.8);g.fillRect(-30,b.y,1020,a.y-b.y+1);
    const band=(col,l,r)=>poly(col,[a.x+l*a.w,a.y+1,a.x+r*a.w,a.y+1,b.x+r*b.w,b.y,b.x+l*b.w,b.y]);
@@ -272,7 +287,7 @@ function draw(){
   if(K.Space&&nitro>0&&v>20&&dir>0)for(const d of[-40,40])disc('#4cc9f0',d*k0*1000,-15,9+R()*8,30);
   vehicle(0,0,k0*230400,ride[0],ride[4],K.ArrowDown,dir<0);g.restore();
  }
- for(const o of cars){const d=dir*(o.z-camZ);if(d>250&&dir*(o.z-pos-900)<0&&Math.abs(o.l-px)>.3){const k=D/d;traffic(o,480+k*dir*(o.l-px)*RW*480,270+k*ch*270,k*RW*192,dir<0)}}
+ for(const o of cars){const d=dir*(o.z-camZ);if(d>250&&dir*(o.z-pos-900)<0&&(d>600||Math.abs(o.l-px)>.3)){const k=D/d;traffic(o,480+k*dir*(o.l-px)*RW*480,270+k*ch*270,k*RW*192,dir<0)}}
  for(const p of bits){p.x+=p.vx*.016;p.y+=p.vy*.016;p.vy+=20;p.l-=.016;rr(p.col,p.x,p.y,9,9,2)}
  bits=bits.filter(p=>p.l>0);g.restore();
  if(flash>0){flash-=.016;g.fillStyle=`rgba(255,30,30,${Math.max(0,flash)})`;g.fillRect(0,0,960,540)}
@@ -293,7 +308,7 @@ function cabin(lean){
  const bike=ride[0]=='bike',grad=(a,b,y)=>{const q=g.createLinearGradient(0,y,0,540);q.addColorStop(0,a);q.addColorStop(1,b);return q};
  if(!bike){
   poly('#0b0d14',[0,0,960,0,960,48,820,28,140,28,0,48]);poly('#10131d',[0,0,45,0,150,355,0,390]);poly('#10131d',[960,0,915,0,810,355,960,390]);
-  rr('#050608',420,22,120,36,10);rr('#3b4a66',426,27,108,26,7);
+  
  }
  poly(grad('#2b3042','#0a0c12',340),bike?[180,540,260,370,700,370,780,540]:[0,540,0,375,170,340,790,340,960,375,960,540]);
  if(!bike){
@@ -310,6 +325,9 @@ function hud(inside,lean){
  if(inside)cabin(lean);
  card(12,12,330,54);[['Distance',(pos/4e4).toFixed(2)+' km'],['Overtakes',passed],['Best',best.toFixed(2)+' km']].forEach(([a,b],i)=>{const x=67+i*110;txt(a,x,32,11,'center','#9aa6d8');txt(b,x,54,18,'center')});
  card(12,72,112,28);txt(CAMS[cam][0],68,91,12,'center','#5ef2ff');
+ card(370,8,220,76,12);txt('REAR VIEW',480,21,10,'center','#9aa6d8');
+ for(const o of cars){const r=pos+900-o.z;if(r>0&&r<8000)rr(o.col,464+o.l*90,25+r/8000*46,32,10,3)}
+ rr('#5ef2ff',470+px*90,23,20,3,1);
  if(!inside)card(240,412,480,122,40);
  dial(inside?375:310,ty,rpm/8000,'RPM',four,.84);dial(inside?585:650,ty,v/280,'km/h',v|0,.8);
  txt(gr,480,ty-4,44,'center','#ffe066');txt(auto?'AUTO':'MANUAL',480,ty+16,11,'center');
