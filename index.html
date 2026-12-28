@@ -56,6 +56,7 @@ main{width:100%;height:100vh;height:100dvh;display:block;margin:0}
 <div class="cards">
 <section><h2>Track</h2><div id="places"></div></section>
 <section><h2>Vehicle</h2><div id="rides"></div></section>
+<section><h2>Road</h2><div style="margin-bottom:10px"><button data-road="normal" aria-pressed="true">Normal</button><button data-road="straight" aria-pressed="false">Full straight</button><button data-road="winding" aria-pressed="false">Winding</button><button data-road="mixed" aria-pressed="false">Mixed</button></div><h2>Options</h2><div><button id="freeBtn" aria-pressed="false">Free drive</button></div><label style="display:block;margin-top:10px">Steering sensitivity <b id="sensOut">1.0×</b><input id="sensIn" type="range" min="0.4" max="2" step="0.1" value="1" style="width:100%"></label></section>
 <section><h2>Gearbox and camera</h2><div><button data-a="KeyG">Gear −</button><button data-a="KeyT">Gear +</button><button data-a="KeyX">Auto / Manual</button><button data-a="KeyC">Camera</button></div></section>
 </div>
 </div>
@@ -67,8 +68,17 @@ const K={};
 let pos,px,v,dmg,fuel,nitro,cars,cans,passed,t=0,state='menu',shake=0,hit=0,best=0,mute=false,ac,osc,vol;
 try{best=+localStorage.getItem('racerBest')||0}catch(e){}
 
-const curve=i=>Math.sin(i/70)*Math.max(0,Math.sin(i/190))*7*L.cv;
-const hill=i=>(Math.sin(i/55)*1400+Math.sin(i/21)*250)*L.h;
+let road='normal',freeDrive=false,sens=1;
+try{sens=+localStorage.getItem('racerSens')||1}catch(e){}
+// winding layout, one entry per stretch: + right, - left, bigger is sharper, 0 straight
+const BENDS=[3,-5,0,9,-9,0,-3,6,6,-8,0,2,8,0,-9,4,0];
+const bends=i=>Math.sin(i/70)*Math.max(0,Math.sin(i/190))*7,twisty=i=>{const p=(i%(BENDS.length*110)+BENDS.length*110)%(BENDS.length*110),j=p%110;return BENDS[p/110|0]*Math.min(1,Math.sin(Math.PI*j/110)*1.6)};
+// mixed: 500-segment stretches of straight, winding, normal, eased at the joins
+const mixed=i=>{const p=(i%1500+1500)%1500,k=p/500|0,ease=Math.min(1,Math.sin(Math.PI*(p%500)/500)*3);return k==0?0:(k==1?twisty(i):bends(i))*ease};
+const curve=i=>(road=='straight'?0:road=='winding'?twisty(i):road=='mixed'?mixed(i):bends(i))*L.cv;
+const rolling=i=>(Math.sin(i/55)*1400+Math.sin(i/21)*250)*L.h;
+// winding adds mountain passes: long climbs and descents
+const hill=i=>road=='straight'?0:road=='winding'?rolling(i)*.5+Math.sin(i/110)*2500:rolling(i);
 // top km/h, pull, steering
 const RIDES={'Sports car':['car',320,1.15,1.8,'#00b4d8'],'SUV':['suv',250,1,1.5,'#e5e5e5'],'Motorbike':['bike',290,1.25,2.3,'#ff4d6d'],'Auto-rickshaw':['auto',120,.7,2.4,'#ffca28'],'Truck':['truck',185,.55,1.2,'#2a9d8f']};
 const CAMS=[['Chase',900,1000,1],['Long chase',2000,1700,1],['Cockpit',200,520,1],['Front',60,330,1]];
@@ -102,13 +112,18 @@ const screen_=document.getElementById('screen')||{classList:{toggle(){}}};let pa
 function settings(open){paused=open;const p=document.getElementById('panel'),b=document.getElementById('gearBtn');if(!p)return;p.hidden=!open;b.textContent=open?'✕ Close':'⚙ Settings';b.setAttribute('aria-expanded',open);screen_.classList.toggle('open',open);for(const k in K)K[k]=false}
 {const b=document.getElementById('gearBtn');if(b)b.onclick=()=>{b.blur();settings(!paused)}}
 addEventListener('keydown',e=>{if(e.code=='Escape')settings(false)});
+for(const b of document.querySelectorAll('[data-road]'))b.onclick=()=>{b.blur();road=b.dataset.road;for(const x of document.querySelectorAll('[data-road]'))x.setAttribute('aria-pressed',x===b);reset();state='menu'};
+freeBtn.onclick=()=>{freeBtn.blur();freeDrive=!freeDrive;freeBtn.setAttribute('aria-pressed',freeDrive);reset();state='menu'};
+sensIn.value=sens;sensOut.textContent=sens.toFixed(1)+'×';
+sensIn.oninput=()=>{sens=+sensIn.value;sensOut.textContent=sens.toFixed(1)+'×';try{localStorage.setItem('racerSens',sens)}catch(e){}};
+sensIn.onchange=()=>sensIn.blur();
 fs.onclick=()=>{fs.blur();document.fullscreenElement?document.exitFullscreen():goFull()};
 function say(m){msg=m;mt=1.2}
 function debris(x,n){for(let i=0;i<n;i++)bits.push({x,y:450,vx:(R()-.5)*700,vy:-R()*600,l:1,col:['#ff8800','#ffd166','#ddd','#553'][i%4]})}
 function crash(dam,x){dmg+=dam;shake=.8;flash=.6;debris(x,60);bang()}
 let odo=0;try{odo=+localStorage.getItem('racerOdo')||0}catch(e){}
 function save(){try{localStorage.setItem('racerOdo',odo)}catch(e){}}
-function reset(){engine=false;gear=auto?1:0;rpm=0;temp=80;bits=[];mt=flash=0;pos=v=passed=hit=0;px=-.66;dmg=0;fuel=nitro=100;cars=[...Array(16)].map((_,i)=>{const o=car(i<5?-1500-i*2200:4000+(i-5)*2600);o.l=lanes[i%3];o.done=i<5;return o});cans=[{z:14000,l:0}]}
+function reset(){engine=false;gear=auto?1:0;rpm=0;temp=80;bits=[];mt=flash=0;pos=v=passed=hit=0;px=-.66;dmg=0;fuel=nitro=100;cars=[...Array(16)].map((_,i)=>{const o=car(i<5?-1500-i*2200:4000+(i-5)*2600);o.l=lanes[i%3];o.done=i<5;return o});cans=[{z:14000,l:0}];if(freeDrive)cars=[]}
 reset();
 
 function begin(){
@@ -139,14 +154,14 @@ function update(dt){
  if(gear&&gear<=4&&rpm>8500)temp=Math.min(130,temp+1.5*Math.min(1,(rpm-8500)/2500)*dt);
  else temp=Math.max(80,temp-4*dt);
  if(temp>110)dmg+=2*dt;
- if(Math.abs(px)>1.05&&v>60){v-=90*dt;shake=.1}
+ if(Math.abs(px)>1.05&&v>60){v-=90*dt;shake=.1;dmg+=4*dt}
  v=Math.max(0,v);
  const speed=v*40,grip=Math.min(1,v/60);
  const was=(pos+900)/SEG|0;pos+=speed*dt;
  for(let id=was+1;id<=((pos+900)/SEG|0);id++){const l=solid(id);if(l&&Math.abs(px-l)<.3){crash(25,480+Math.sign(l)*90);v*=.15;px=Math.sign(l)*.9;say('CRASH!')}}
- px+=((K.ArrowRight?1:0)-(K.ArrowLeft?1:0))*ride[3]*grip*dt-curve(pos/SEG|0)*(v/200)**2*.2*dt;
+ px+=((K.ArrowRight?1:0)-(K.ArrowLeft?1:0))*ride[3]*sens*grip*dt-curve(pos/SEG|0)*(v/200)**2*.2*dt;
  px=Math.max(-1.7,Math.min(1.7,px));
- if(engine)fuel-=(.6+v/130+(boost?1.5:0))*dt;hit-=dt;
+ if(engine&&!freeDrive)fuel-=100/120*dt;hit-=dt;
  // front to back, so each driver reacts to an already-moved leader (also fixes draw order)
  cars.sort((a,b)=>b.z-a.z);
  const me=pos+900,near=(a,b)=>Math.abs(a-b)<.4;
@@ -170,7 +185,8 @@ function update(dt){
   const ahead=d<-9000,back=d>40000;
   if(ahead||back){const z=ahead?pos+40000+R()*5000:pos-4000-R()*5000,l=lanes[R()*3|0];if(free(l,z,o)){const n=car(z);n.l=l;n.done=back;cars[i]=n}}
  });
- for(const o of cans){const d=o.z-pos;if(d>500&&d<1100&&Math.abs(o.l-px)<.35){fuel=Math.min(100,fuel+35);o.z=0}if(o.z<pos){o.z=pos+30000+R()*10000;o.l=lanes[R()*3|0]}}
+ for(const o of cans){const d=o.z-pos;if(d>500&&d<1100&&Math.abs(o.l-px)<.35){fuel=Math.min(100,fuel+30);o.z=0}if(o.z<pos){o.z=pos+90000+R()*30000;o.l=lanes[R()*3|0]}}
+ if(freeDrive)dmg=Math.min(dmg,99);
  if(dmg>=100||fuel<=0){save();state='over';fuel=Math.max(0,fuel);best=Math.max(best,pos/4e4);try{localStorage.setItem('racerBest',best)}catch(e){}}
 }
 function bang(){if(!ac||mute)return;const o=ac.createOscillator(),a=ac.createGain();o.type='square';o.frequency.setValueAtTime(140,ac.currentTime);o.frequency.exponentialRampToValueAtTime(30,ac.currentTime+.4);a.gain.value=.2;o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+.4)}
@@ -238,7 +254,7 @@ function building(a,b,side,id,n){
  }
 }
 function backdrop(n,base){
- const shift=base*curve(base)*.15,wrap=(x,m)=>((x-shift)%m+m)%m-150;
+ const shift=curve(base)*60,wrap=(x,m)=>((x-shift)%m+m)%m-150;
  if(L.far=='city')for(let layer=0;layer<2;layer++)for(let i=0;i<30;i++){const x=wrap(i*71+layer*33,1260),h=50+layer*20+(i*47+layer*61)%(150-layer*60);g.fillStyle=mix(layer?[75,60,120]:[120,110,165],layer?[14,10,36]:[34,24,70],n);g.fillRect(x,290-h,52,h+40);g.fillStyle=i%2?'#ffd97a':'#7df9ff';if(layer)for(let k=8;k<h;k+=14)for(let q=6;q<46;q+=12)if((k*q+i)%3==0)g.fillRect(x+q,290-h+k,4,5)}
  else for(let layer=0;layer<2;layer++)for(let i=0;i<8;i++){
   const x=wrap(i*190+layer*95,1520),h=(L.far=='peak'?170:L.far=='dune'?70:55)+i*37%50-layer*25;
@@ -340,7 +356,7 @@ function hud(inside,lean){
  rr('#000',420,ty+26,120,18,4);txt(od,480,ty+39,11,'center','#7dffb2');
  const x=inside?740:20,y=inside?400:442;
  card(x-10,y-13,160,93);
- bar('Fuel',fuel/100,x,y,fuel<25?'#ff4d4d':'#2dd36f');bar('Temp',(temp-50)/90,x,y+18,temp>110?'#ff4d4d':'#ffb703');
+ bar(freeDrive?'F ∞':'F '+Math.ceil(Math.max(0,fuel))+'%',fuel/100,x,y,fuel<25?'#ff4d4d':'#2dd36f');bar('Temp',(temp-50)/90,x,y+18,temp>110?'#ff4d4d':'#ffb703');
  bar('Nitro',nitro/100,x,y+36,'#4cc9f0');bar('Damage',dmg/100,x,y+54,'#ff8800');
  {const [x,y]=startAt();disc(engine?'#8c1c2b':'#139a52',x,y,36,engine?0:18);g.strokeStyle='#e8ecff';g.lineWidth=3;g.stroke();txt('ENGINE',x,y-4,11,'center');txt(engine?'STOP':'START',x,y+13,15,'center')}
  if(!engine&&state=='drive')txt('Press START (or I) to start the engine',480,345,18,'center','#ffe066');
