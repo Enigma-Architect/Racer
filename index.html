@@ -73,8 +73,11 @@ try{sens=+localStorage.getItem('racerSens')||1}catch(e){}
 // winding layout, one entry per stretch: + right, - left, bigger is sharper, 0 straight
 const BENDS=[3,-5,0,9,-9,0,-3,6,6,-8,0,2,8,0,-9,4,0];
 const bends=i=>Math.sin(i/70)*Math.max(0,Math.sin(i/190))*7,twisty=i=>{const p=(i%(BENDS.length*110)+BENDS.length*110)%(BENDS.length*110),j=p%110;return BENDS[p/110|0]*Math.min(1,Math.sin(Math.PI*j/110)*1.6)};
-// mixed: 500-segment stretches of straight, winding, normal, eased at the joins
-const mixed=i=>{const p=(i%1500+1500)%1500,k=p/500|0,ease=Math.min(1,Math.sin(Math.PI*(p%500)/500)*3);return k==0?0:(k==1?twisty(i):bends(i))*ease};
+// mixed: random 200-segment stretches, reshuffled on every run
+let seed=0;
+const rnd=n=>{const x=Math.sin(n*12.9898+seed)*43758.5453;return x-Math.floor(x)};
+const mixed=i=>{const k=Math.floor(i/200),p=i-k*200;if(k<1||rnd(k)<.25)return 0;
+ return (rnd(k+.3)<.5?-1:1)*(2+rnd(k+.7)*7)*Math.min(1,Math.sin(Math.PI*p/200)*2)};
 const curve=i=>(road=='straight'?0:road=='winding'?twisty(i):road=='mixed'?mixed(i):bends(i))*L.cv;
 const rolling=i=>(Math.sin(i/55)*1400+Math.sin(i/21)*250)*L.h;
 // winding adds mountain passes: long climbs and descents
@@ -123,7 +126,7 @@ function debris(x,n){for(let i=0;i<n;i++)bits.push({x,y:450,vx:(R()-.5)*700,vy:-
 function crash(dam,x){dmg+=dam;shake=.8;flash=.6;debris(x,60);bang()}
 let odo=0;try{odo=+localStorage.getItem('racerOdo')||0}catch(e){}
 function save(){try{localStorage.setItem('racerOdo',odo)}catch(e){}}
-function reset(){engine=false;gear=auto?1:0;rpm=0;temp=80;bits=[];mt=flash=0;pos=v=passed=hit=0;px=-.66;dmg=0;fuel=nitro=100;cars=[...Array(16)].map((_,i)=>{const o=car(i<5?-1500-i*2200:4000+(i-5)*2600);o.l=lanes[i%3];o.done=i<5;return o});cans=[{z:14000,l:0}];if(freeDrive)cars=[]}
+function reset(){engine=false;seed=R()*1000;gear=auto?1:0;rpm=0;temp=80;bits=[];mt=flash=0;pos=v=passed=hit=0;px=-.66;dmg=0;fuel=nitro=100;cars=[...Array(16)].map((_,i)=>{const o=car(i<5?-1500-i*2200:4000+(i-5)*2600);o.l=lanes[i%3];o.done=i<5;return o});cans=[{z:14000,l:0}];if(freeDrive)cars=[]}
 reset();
 
 function begin(){
